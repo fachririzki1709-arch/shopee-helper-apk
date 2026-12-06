@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="Pengaturan Target &amp; Anti-Deteksi"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Kata Kunci Nama Barang (Kosongkan jika sudah dicentang manual):"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etTargetBarang"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:hint="Misal: TWS Baseus"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Jam Target Eksekusi (Format HH:mm:ss):"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etJamTarget"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:hint="23:59:59"
+            android:inputType="text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Offset Kalibrasi Ping (ms):"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etOffsetMs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:hint="725"
+            android:inputType="number" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rentang Delay Acak Anti-Clicker (Min - Max ms):"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etDelayMin"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Min (250)"
+                android:inputType="number" />
+
+            <EditText
+                android:id="@+id/etDelayMax"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:hint="Max (650)"
+                android:inputType="number" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Koordinat Horizontal (X) Kotak Centang Keranjang:"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etXCheckbox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="78"
+            android:inputType="number" />
+
+        <Switch
+            android:id="@+id/swModeTes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="12dp"
+            android:checked="true"
+            android:text="Mode Tes Aman (Berhenti sebelum Buat Pesanan)" />
+
+        <Button
+            android:id="@+id/btnSimpan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Simpan Pengaturan" />
+
+        <Button
+            android:id="@+id/btnIzinOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="1. Aktifkan Izin Overlay (Tampil di Atas)" />
+
+        <Button
+            android:id="@+id/btnIzinAksesibilitas"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="2. Aktifkan Accessibility Service" />
+
+        <Button
+            android:id="@+id/btnMulaiFloating"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="3. Tampilkan Floating Panel" />
+
+        <Button
+            android:id="@+id/btnTutupFloating"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="4. Tutup Floating Panel" />
+    </LinearLayout>
+</ScrollView>
