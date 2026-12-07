@@ -13,7 +13,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Pengaturan Target &amp; Anti-Deteksi"
+            android:text="Pengaturan Target, Pembayaran &amp; Anti-Deteksi"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -44,6 +44,21 @@
             android:layout_marginBottom="8dp"
             android:hint="23:59:59"
             android:inputType="text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PIN ShopeePay (6 Digit — Tersimpan Terenkripsi Lokal):"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etPinShopeePay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:hint="6 digit angka PIN ShopeePay"
+            android:inputType="numberPassword"
+            android:maxLength="6" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -92,21 +107,29 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Koordinat Horizontal (X) Kotak Centang Keranjang:"
+            android:text="Koordinat Horizontal (X) Kotak Centang (Tecno Pova 4 = 54):"
             android:textSize="12sp" />
 
         <EditText
             android:id="@+id/etXCheckbox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="78"
+            android:hint="54"
             android:inputType="number" />
+
+        <Switch
+            android:id="@+id/swAutoShopeePay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:checked="true"
+            android:text="Otomatis Pilih ShopeePay &amp; Input PIN saat SIAGA" />
 
         <Switch
             android:id="@+id/swModeTes"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginVertical="12dp"
+            android:layout_marginVertical="8dp"
             android:checked="true"
             android:text="Mode Tes Aman (Berhenti sebelum Buat Pesanan)" />
 
