@@ -60,7 +60,7 @@ class FloatingControlService : Service() {
         etFloatBarang = floatingView.findViewById(R.id.etFloatBarang)
         etFloatJam = floatingView.findViewById(R.id.etFloatJam)
 
-        val prefs = getSharedPreferences("bot_prefs", Context.MODE_PRIVATE)
+        val prefs = MainActivity.getSecurePrefs(this)
         refreshHeaderLabels(prefs)
         setupDragHeader()
 
