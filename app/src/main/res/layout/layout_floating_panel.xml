@@ -2,135 +2,74 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:background="#E61E293B"
+    android:background="#E6111827"
+    android:elevation="8dp"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="10dp">
 
     <TextView
         android:id="@+id/tvStatusFloating"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="#1F2937"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="4dp"
         android:text="IDLE | 23:59:59"
         android:textColor="#38BDF8"
-        android:textSize="11sp"
+        android:textSize="12sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tvInfoBarang"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="6dp"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
-        android:maxLines="1"
         android:maxWidth="220dp"
-        android:text="Target: -"
-        android:textColor="#E2E8F0"
-        android:textSize="10sp" />
-
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/btnFloatSiaga"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="SIAGA"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/btnFloatTes"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginStart="4dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="TES"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/btnFloatEdit"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginStart="4dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="EDIT"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/btnFloatStop"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginStart="4dp"
-            android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
-            android:text="STOP"
-            android:textSize="10sp" />
-    </LinearLayout>
+        android:maxLines="1"
+        android:text="Target: (Manual/Semua)"
+        android:textColor="#E5E7EB"
+        android:textSize="11sp" />
 
     <LinearLayout
         android:id="@+id/layoutEditForm"
         android:layout_width="220dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="#0F172A"
+        android:layout_marginTop="6dp"
+        android:background="#1E293B"
         android:orientation="vertical"
-        android:padding="8dp"
+        android:padding="6dp"
         android:visibility="gone">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Kata Kunci Barang:"
-            android:textColor="#94A3B8"
-            android:textSize="10sp" />
 
         <EditText
             android:id="@+id/etFloatBarang"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="6dp"
-            android:background="#334155"
-            android:hint="Misal: TWS Baseus"
-            android:imeOptions="actionNext"
+            android:background="#0F172A"
+            android:hint="Kata kunci barang"
             android:inputType="text"
             android:padding="6dp"
-            android:singleLine="true"
             android:textColor="#FFFFFF"
             android:textColorHint="#94A3B8"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Jam Target (HH:mm:ss):"
-            android:textColor="#94A3B8"
-            android:textSize="10sp" />
+            android:textSize="11sp" />
 
         <EditText
             android:id="@+id/etFloatJam"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="8dp"
-            android:background="#334155"
-            android:hint="23:59:59"
-            android:imeOptions="actionDone"
+            android:layout_marginTop="4dp"
+            android:background="#0F172A"
+            android:hint="HH:mm:ss"
             android:inputType="text"
             android:padding="6dp"
-            android:singleLine="true"
             android:textColor="#FFFFFF"
             android:textColorHint="#94A3B8"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:orientation="horizontal">
 
             <Button
@@ -138,7 +77,10 @@
                 android:layout_width="0dp"
                 android:layout_height="34dp"
                 android:layout_weight="1"
+                android:backgroundTint="#10B981"
+                android:padding="0dp"
                 android:text="SIMPAN"
+                android:textColor="#FFFFFF"
                 android:textSize="10sp" />
 
             <Button
@@ -147,8 +89,61 @@
                 android:layout_height="34dp"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:text="TUTUP"
+                android:backgroundTint="#64748B"
+                android:padding="0dp"
+                android:text="BATAL"
+                android:textColor="#FFFFFF"
                 android:textSize="10sp" />
         </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnFloatEdit"
+            android:layout_width="50dp"
+            android:layout_height="36dp"
+            android:backgroundTint="#3B82F6"
+            android:padding="0dp"
+            android:text="EDIT"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
+
+        <Button
+            android:id="@+id/btnFloatSiaga"
+            android:layout_width="54dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:backgroundTint="#16A34A"
+            android:padding="0dp"
+            android:text="SIAGA"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
+
+        <Button
+            android:id="@+id/btnFloatTes"
+            android:layout_width="46dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:backgroundTint="#D97706"
+            android:padding="0dp"
+            android:text="TES"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
+
+        <Button
+            android:id="@+id/btnFloatStop"
+            android:layout_width="50dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:backgroundTint="#DC2626"
+            android:padding="0dp"
+            android:text="STOP"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>
