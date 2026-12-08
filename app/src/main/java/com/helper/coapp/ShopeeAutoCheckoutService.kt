@@ -33,6 +33,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
     private var paymentConfirmed = false
     private var spayOptionTapped = false
     private var checkoutScrollCount = 0
+    private var paymentListScrollCount = 0
     private var usePinButtonTapped = false
     private var usingCoordinateFallback = false
     private var pinDigitIndex = 0
@@ -57,6 +58,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         paymentConfirmed = false
         spayOptionTapped = false
         checkoutScrollCount = 0
+        paymentListScrollCount = 0
         usePinButtonTapped = false
         usingCoordinateFallback = false
         pinDigitIndex = 0
@@ -70,6 +72,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         paymentConfirmed = false
         spayOptionTapped = false
         checkoutScrollCount = 0
+        paymentListScrollCount = 0
         usePinButtonTapped = false
         usingCoordinateFallback = false
         pinDigitIndex = 0
@@ -147,17 +150,27 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 val orderNode = findNodeInAllWindows("Buat Pesanan")
                 val confirmPayNode = findNodeInAllWindows("Konfirmasi", exact = true)
 
+                // Kondisi A: Berada di halaman daftar Metode Pembayaran (tombol Konfirmasi muncul, Buat Pesanan tidak ada)
                 if (confirmPayNode != null && orderNode == null) {
-                    val spayNode = findNodeInAllWindows("Saldo ShopeePay")
-                        ?: findNodeInAllWindows("ShopeePay")
+                    if (!spayOptionTapped) {
+                        val spayNode = findNodeInAllWindows("Saldo ShopeePay")
+                            ?: findNodeInAllWindows("ShopeePay")
 
-                    if (spayNode != null && !spayOptionTapped) {
-                        val spRect = Rect()
-                        spayNode.getBoundsInScreen(spRect)
-                        humanTap(spRect.centerX().toFloat(), spRect.centerY().toFloat())
-                        spayOptionTapped = true
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
-                        return
+                        if (spayNode != null) {
+                            val spRect = Rect()
+                            spayNode.getBoundsInScreen(spRect)
+                            humanTap(spRect.centerX().toFloat(), spRect.centerY().toFloat())
+                            spayOptionTapped = true
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
+                            return
+                        }
+
+                        if (paymentListScrollCount < 1) {
+                            paymentListScrollCount++
+                            scrollCheckoutDown()
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 400L)
+                            return
+                        }
                     }
 
                     val cfRect = Rect()
@@ -165,23 +178,25 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     humanTap(cfRect.centerX().toFloat(), cfRect.centerY().toFloat())
                     paymentConfirmed = true
                     spayOptionTapped = false
+                    paymentListScrollCount = 0
                     handler.postDelayed({ executePipeline(isImmediateTest) }, 450L)
                     return
                 }
 
+                // Kondisi B: Berada di halaman utama Checkout
                 if (orderNode != null) {
-                    val spaySelected = findNodeInAllWindows("Saldo ShopeePay") != null ||
-                        findNodeInAllWindows("ShopeePay") != null
-
-                    if (spaySelected) {
-                        paymentConfirmed = true
+                    // Lanjut ke Buat Pesanan HANYA setelah selesai memilih & konfirmasi dari menu Metode Pembayaran
+                    if (paymentConfirmed) {
                         stepStage = 4
                         handler.post { executePipeline(isImmediateTest) }
                         return
                     }
 
+                    // Selalu cari dan buka baris Metode Pembayaran tanpa mengecek teks ShopeePay di halaman Checkout
                     val payMethodLabel = findNodeInAllWindows("Metode Pembayaran")
-                    if (payMethodLabel != null && !paymentConfirmed) {
+                        ?: findNodeInAllWindows("Opsi Pembayaran")
+
+                    if (payMethodLabel != null) {
                         val pmRect = Rect()
                         payMethodLabel.getBoundsInScreen(pmRect)
                         humanTap((pmRect.centerX() + 120f).coerceAtMost(640f), pmRect.centerY().toFloat())
@@ -189,13 +204,15 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         return
                     }
 
-                    if (checkoutScrollCount < 2) {
+                    if (checkoutScrollCount < 3) {
                         checkoutScrollCount++
                         scrollCheckoutDown()
                         handler.postDelayed({ executePipeline(isImmediateTest) }, 400L)
                         return
                     }
 
+                    // Fallback aman jika baris Metode Pembayaran tidak ditemukan setelah 3x scroll
+                    paymentConfirmed = true
                     stepStage = 4
                     handler.post { executePipeline(isImmediateTest) }
                 } else {
@@ -210,7 +227,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     handler.postDelayed({
                         if (!isRunning) return@postDelayed
                         if (modeTes) {
-                            Toast.makeText(this, "Tes Aman Berhasil! ShopeePay siap, berhenti sebelum Buat Pesanan.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "Tes Aman Berhasil! ShopeePay terpilih, berhenti sebelum Buat Pesanan.", Toast.LENGTH_LONG).show()
                             triggerShortBuzz()
                             stopBot()
                         } else {
