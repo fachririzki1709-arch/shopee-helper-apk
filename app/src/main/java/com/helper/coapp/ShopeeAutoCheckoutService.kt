@@ -88,8 +88,8 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val jamTarget = prefs.getString("jam_target", "23:59:59") ?: "23:59:59"
         val pinCode = prefs.getString("shopeepay_pin", "") ?: ""
         val offsetMs = prefs.getInt("offset_ms", 725).toLong()
-        val delayMin = prefs.getInt("delay_min", 250)
-        val delayMax = prefs.getInt("delay_max", 650).coerceAtLeast(delayMin + 50)
+        val delayMin = prefs.getInt("delay_min", 300).coerceAtLeast(200)
+        val delayMax = prefs.getInt("delay_max", 700).coerceAtLeast(delayMin + 80)
         val xCheckbox = prefs.getInt("x_checkbox", 54).toFloat()
         val autoShopeePay = prefs.getBoolean("auto_shopeepay", true)
         val modeTes = prefs.getBoolean("mode_tes", true)
@@ -101,14 +101,16 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     if (node != null) {
                         val rect = Rect()
                         node.getBoundsInScreen(rect)
-                        val jitterDelay = Random.nextInt(delayMin, delayMax).toLong()
-                        handler.postDelayed({
-                            if (!isRunning) return@postDelayed
-                            humanTap(xCheckbox, rect.centerY().toFloat())
-                            stepStage = 2
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
-                        }, jitterDelay)
-                        return
+                        if (isValidScreenRect(rect)) {
+                            val jitterDelay = Random.nextInt(delayMin, delayMax).toLong()
+                            handler.postDelayed({
+                                if (!isRunning) return@postDelayed
+                                humanTap(xCheckbox, rect.centerY().toFloat())
+                                stepStage = 2
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
+                            }, jitterDelay)
+                            return
+                        }
                     }
                 }
                 stepStage = 2
@@ -118,7 +120,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
             2 -> {
                 val nowStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
                 if (isImmediateTest || nowStr == jamTarget) {
-                    val jitterCheckout = Random.nextInt(150, 320).toLong()
+                    val jitterCheckout = Random.nextInt(220, 420).toLong()
                     val totalWait = if (isImmediateTest) jitterCheckout else (offsetMs + jitterCheckout)
 
                     handler.postDelayed({
@@ -127,16 +129,21 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         if (coNode != null) {
                             val rect = Rect()
                             coNode.getBoundsInScreen(rect)
-                            humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
-                            stepStage = 3
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 500L)
+                            if (isValidScreenRect(rect)) {
+                                humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
+                                stepStage = 3
+                                // Beri waktu halaman Checkout selesai memuat sebelum memindai UI
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 850L)
+                            } else {
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
+                            }
                         } else {
                             Toast.makeText(this, "Tombol Checkout tidak ditemukan di layar", Toast.LENGTH_SHORT).show()
                             stopBot()
                         }
                     }, totalWait)
                 } else {
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 120L)
+                    handler.postDelayed({ executePipeline(isImmediateTest) }, 160L)
                 }
             }
 
@@ -150,7 +157,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 val orderNode = findNodeInAllWindows("Buat Pesanan")
                 val confirmPayNode = findNodeInAllWindows("Konfirmasi", exact = true)
 
-                // Kondisi A: Berada di halaman daftar Metode Pembayaran (tombol Konfirmasi muncul, Buat Pesanan tidak ada)
                 if (confirmPayNode != null && orderNode == null) {
                     if (!spayOptionTapped) {
                         val spayNode = findNodeInAllWindows("Saldo ShopeePay")
@@ -159,71 +165,82 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         if (spayNode != null) {
                             val spRect = Rect()
                             spayNode.getBoundsInScreen(spRect)
-                            humanTap(spRect.centerX().toFloat(), spRect.centerY().toFloat())
-                            spayOptionTapped = true
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
-                            return
+                            if (isValidScreenRect(spRect)) {
+                                humanTap(spRect.centerX().toFloat(), spRect.centerY().toFloat())
+                                spayOptionTapped = true
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 480L)
+                                return
+                            }
                         }
 
                         if (paymentListScrollCount < 1) {
                             paymentListScrollCount++
                             scrollCheckoutDown()
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 400L)
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 500L)
                             return
                         }
                     }
 
                     val cfRect = Rect()
                     confirmPayNode.getBoundsInScreen(cfRect)
-                    humanTap(cfRect.centerX().toFloat(), cfRect.centerY().toFloat())
-                    paymentConfirmed = true
-                    spayOptionTapped = false
-                    paymentListScrollCount = 0
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 450L)
+                    if (isValidScreenRect(cfRect)) {
+                        humanTap(cfRect.centerX().toFloat(), cfRect.centerY().toFloat())
+                        paymentConfirmed = true
+                        spayOptionTapped = false
+                        paymentListScrollCount = 0
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 650L)
+                    } else {
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 250L)
+                    }
                     return
                 }
 
-                // Kondisi B: Berada di halaman utama Checkout
                 if (orderNode != null) {
-                    // Lanjut ke Buat Pesanan HANYA setelah selesai memilih & konfirmasi dari menu Metode Pembayaran
                     if (paymentConfirmed) {
                         stepStage = 4
-                        handler.post { executePipeline(isImmediateTest) }
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 300L)
                         return
                     }
 
-                    // Selalu cari dan buka baris Metode Pembayaran tanpa mengecek teks ShopeePay di halaman Checkout
                     val payMethodLabel = findNodeInAllWindows("Metode Pembayaran")
                         ?: findNodeInAllWindows("Opsi Pembayaran")
 
                     if (payMethodLabel != null) {
                         val pmRect = Rect()
                         payMethodLabel.getBoundsInScreen(pmRect)
-                        humanTap((pmRect.centerX() + 120f).coerceAtMost(640f), pmRect.centerY().toFloat())
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 500L)
-                        return
+                        if (isValidScreenRect(pmRect)) {
+                            humanTap((pmRect.centerX() + 120f).coerceAtMost(640f), pmRect.centerY().toFloat())
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 700L)
+                            return
+                        }
                     }
 
                     if (checkoutScrollCount < 3) {
                         checkoutScrollCount++
                         scrollCheckoutDown()
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 400L)
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 520L)
                         return
                     }
 
-                    // Fallback aman jika baris Metode Pembayaran tidak ditemukan setelah 3x scroll
                     paymentConfirmed = true
                     stepStage = 4
                     handler.post { executePipeline(isImmediateTest) }
                 } else {
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 160L)
+                    handler.postDelayed({ executePipeline(isImmediateTest) }, 260L)
                 }
             }
 
             4 -> {
                 val orderNode = findNodeInAllWindows("Buat Pesanan")
                 if (orderNode != null) {
-                    val finalHumanDelay = Random.nextInt(320, 620).toLong()
+                    val rect = Rect()
+                    orderNode.getBoundsInScreen(rect)
+                    if (!isValidScreenRect(rect)) {
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
+                        return
+                    }
+
+                    val finalHumanDelay = Random.nextInt(420, 750).toLong()
                     handler.postDelayed({
                         if (!isRunning) return@postDelayed
                         if (modeTes) {
@@ -231,8 +248,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                             triggerShortBuzz()
                             stopBot()
                         } else {
-                            val rect = Rect()
-                            orderNode.getBoundsInScreen(rect)
                             humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
                             if (autoShopeePay && pinCode.length == 6) {
                                 stepStage = 5
@@ -240,7 +255,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                                 usingCoordinateFallback = false
                                 pinDigitIndex = 0
                                 pinWaitAttempts = 0
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, 650L)
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 850L)
                             } else {
                                 triggerShortBuzz()
                                 stopBot()
@@ -248,7 +263,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         }
                     }, finalHumanDelay)
                 } else {
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 150L)
+                    handler.postDelayed({ executePipeline(isImmediateTest) }, 240L)
                 }
             }
 
@@ -264,11 +279,13 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     if (switchToPinNode != null) {
                         val rect = Rect()
                         switchToPinNode.getBoundsInScreen(rect)
-                        humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
-                        usePinButtonTapped = true
-                        pinWaitAttempts = 0
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 550L)
-                        return
+                        if (isValidScreenRect(rect)) {
+                            humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
+                            usePinButtonTapped = true
+                            pinWaitAttempts = 0
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 650L)
+                            return
+                        }
                     }
                 }
 
@@ -279,18 +296,20 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     if (digitNode != null) {
                         val rect = Rect()
                         digitNode.getBoundsInScreen(rect)
-                        humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
-                        pinDigitIndex++
+                        if (isValidScreenRect(rect)) {
+                            humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
+                            pinDigitIndex++
 
-                        if (pinDigitIndex >= pinCode.length) {
-                            Toast.makeText(this, "PIN ShopeePay selesai diinput", Toast.LENGTH_SHORT).show()
-                            triggerShortBuzz()
-                            stopBot()
-                        } else {
-                            val keyInterval = Random.nextInt(140, 260).toLong()
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, keyInterval)
+                            if (pinDigitIndex >= pinCode.length) {
+                                Toast.makeText(this, "PIN ShopeePay selesai diinput", Toast.LENGTH_SHORT).show()
+                                triggerShortBuzz()
+                                stopBot()
+                            } else {
+                                val keyInterval = Random.nextInt(180, 310).toLong()
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, keyInterval)
+                            }
+                            return
                         }
-                        return
                     }
                 }
 
@@ -309,15 +328,23 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         triggerShortBuzz()
                         stopBot()
                     } else {
-                        val keyInterval = Random.nextInt(150, 270).toLong()
+                        val keyInterval = Random.nextInt(180, 310).toLong()
                         handler.postDelayed({ executePipeline(isImmediateTest) }, keyInterval)
                     }
                 } else {
                     pinWaitAttempts++
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 180L)
+                    handler.postDelayed({ executePipeline(isImmediateTest) }, 240L)
                 }
             }
         }
+    }
+
+    private fun isValidScreenRect(rect: Rect): Boolean {
+        val (screenW, screenH) = getRealScreenSize()
+        return rect.width() > 4 &&
+            rect.height() > 4 &&
+            rect.centerX() in 10 until (screenW - 5) &&
+            rect.centerY() in 40 until (screenH - 10)
     }
 
     private fun getTecnoPova4PinCoordinate(digit: Char): Pair<Float, Float> {
@@ -386,7 +413,11 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val text = root.text?.toString() ?: ""
         val desc = root.contentDescription?.toString() ?: ""
         if (text.contains(query, ignoreCase = true) || desc.contains(query, ignoreCase = true)) {
-            return root
+            val rect = Rect()
+            root.getBoundsInScreen(rect)
+            if (root.isVisibleToUser && isValidScreenRect(rect)) {
+                return root
+            }
         }
         for (i in 0 until root.childCount) {
             val found = findNodeByText(root.getChild(i), query)
@@ -400,7 +431,11 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val text = root.text?.toString()?.trim() ?: ""
         val desc = root.contentDescription?.toString()?.trim() ?: ""
         if (text == exactQuery || desc == exactQuery) {
-            return root
+            val rect = Rect()
+            root.getBoundsInScreen(rect)
+            if (root.isVisibleToUser && isValidScreenRect(rect)) {
+                return root
+            }
         }
         for (i in 0 until root.childCount) {
             val found = findExactNodeByText(root.getChild(i), exactQuery)
@@ -410,22 +445,24 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
     }
 
     private fun scrollCheckoutDown() {
+        val startX = 360f + Random.nextInt(-18, 19)
         val path = Path().apply {
-            moveTo(360f, 1150f)
-            lineTo(360f, 450f)
+            moveTo(startX, 1140f)
+            lineTo(startX + Random.nextInt(-8, 9), 480f)
         }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, 260L)
+        val stroke = GestureDescription.StrokeDescription(path, 0L, Random.nextLong(280L, 360L))
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
         dispatchGesture(gesture, null, null)
     }
 
     private fun humanTap(x: Float, y: Float) {
-        val jitterX = x + Random.nextInt(-4, 5)
-        val jitterY = y + Random.nextInt(-4, 5)
-        val pressDuration = Random.nextLong(65L, 115L)
+        val jitterX = (x + Random.nextInt(-6, 7)).coerceAtLeast(10f)
+        val jitterY = (y + Random.nextInt(-6, 7)).coerceAtLeast(40f)
+        val pressDuration = Random.nextLong(85L, 145L)
 
         val path = Path().apply {
-            moveTo(jitterX.coerceAtLeast(1f), jitterY.coerceAtLeast(1f))
+            moveTo(jitterX, jitterY)
+            lineTo(jitterX + Random.nextInt(-1, 2), jitterY + Random.nextInt(-1, 2))
         }
         val stroke = GestureDescription.StrokeDescription(path, 0L, pressDuration)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
