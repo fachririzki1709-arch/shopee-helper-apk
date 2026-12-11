@@ -16,20 +16,50 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 import kotlin.random.Random
 
 class ShopeeAutoCheckoutService : AccessibilityService() {
 
+    interface BotStatusListener {
+        fun onStatusChanged(statusText: String)
+    }
+
     companion object {
         var instance: ShopeeAutoCheckoutService? = null
+        var statusListener: BotStatusListener? = null
+
+        fun normalizeTargetTime(raw: String): String {
+            val cleaned = raw.trim().replace('.', ':')
+            val parts = cleaned.split(":")
+            return try {
+                when (parts.size) {
+                    2 -> {
+                        val h = parts[0].toInt().coerceIn(0, 23)
+                        val m = parts[1].toInt().coerceIn(0, 59)
+                        String.format(Locale.US, "%02d:%02d:00", h, m)
+                    }
+                    3 -> {
+                        val h = parts[0].toInt().coerceIn(0, 23)
+                        val m = parts[1].toInt().coerceIn(0, 59)
+                        val s = parts[2].toInt().coerceIn(0, 59)
+                        String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+                    }
+                    else -> "23:59:59"
+                }
+            } catch (_: Exception) {
+                "23:59:59"
+            }
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private var isRunning = false
     private var stepStage = 0
+    private var targetTriggerMillis = 0L
+    private var lastDisplayedSecond = -1L
+
     private var paymentConfirmed = false
     private var spayOptionTapped = false
     private var checkoutScrollCount = 0
@@ -54,7 +84,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
     fun startStandby(isImmediateTest: Boolean) {
         stopBot()
         isRunning = true
-        stepStage = 1
         paymentConfirmed = false
         spayOptionTapped = false
         checkoutScrollCount = 0
@@ -63,12 +92,37 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         usingCoordinateFallback = false
         pinDigitIndex = 0
         pinWaitAttempts = 0
-        handler.post { executePipeline(isImmediateTest) }
+        lastDisplayedSecond = -1L
+
+        val prefs = MainActivity.getSecurePrefs(this)
+        val rawJamTarget = prefs.getString("jam_target", "23:59:59") ?: "23:59:59"
+        val normalizedJam = normalizeTargetTime(rawJamTarget)
+        val offsetMs = prefs.getInt("offset_ms", 500).toLong().coerceAtLeast(0L)
+
+        if (isImmediateTest) {
+            targetTriggerMillis = System.currentTimeMillis()
+            stepStage = 1
+            statusListener?.onStatusChanged("TES AMAN")
+            handler.post { executePipeline(isImmediateTest = true) }
+        } else {
+            val targetBaseMillis = computeNextTargetMillis(normalizedJam)
+            targetTriggerMillis = targetBaseMillis + offsetMs
+            stepStage = 0
+            val sisaDetik = ((targetTriggerMillis - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+            Toast.makeText(
+                this,
+                "SIAGA Aktif! Menunggu pukul $normalizedJam (+${offsetMs}ms) — ${sisaDetik}d lagi",
+                Toast.LENGTH_SHORT
+            ).show()
+            handler.post { executePipeline(isImmediateTest = false) }
+        }
     }
 
     fun stopBot() {
         isRunning = false
         stepStage = 0
+        targetTriggerMillis = 0L
+        lastDisplayedSecond = -1L
         paymentConfirmed = false
         spayOptionTapped = false
         checkoutScrollCount = 0
@@ -78,6 +132,41 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         pinDigitIndex = 0
         pinWaitAttempts = 0
         handler.removeCallbacksAndMessages(null)
+        statusListener?.onStatusChanged("IDLE")
+    }
+
+    private fun computeNextTargetMillis(normalizedJam: String): Long {
+        val parts = normalizedJam.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull() ?: 23
+        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 59
+        val second = parts.getOrNull(2)?.toIntOrNull() ?: 59
+
+        val now = System.currentTimeMillis()
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = now
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, second)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        // Jika jam target hari ini sudah lewat (misal 00:00:00 malam nanti), majukan ke hari berikutnya
+        if (cal.timeInMillis <= now) {
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return cal.timeInMillis
+    }
+
+    private fun formatRemaining(ms: Long): String {
+        val totalSec = (ms / 1000L).coerceAtLeast(0L)
+        val h = totalSec / 3600L
+        val m = (totalSec % 3600L) / 60L
+        val s = totalSec % 60L
+        return if (h > 0) {
+            String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+        } else {
+            String.format(Locale.US, "%02d:%02d", m, s)
+        }
     }
 
     private fun executePipeline(isImmediateTest: Boolean) {
@@ -85,11 +174,9 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
 
         val prefs = MainActivity.getSecurePrefs(this)
         val targetBarang = prefs.getString("target_barang", "") ?: ""
-        val jamTarget = prefs.getString("jam_target", "23:59:59") ?: "23:59:59"
         val pinCode = prefs.getString("shopeepay_pin", "") ?: ""
-        val offsetMs = prefs.getInt("offset_ms", 725).toLong()
-        val delayMin = prefs.getInt("delay_min", 350).coerceAtLeast(200)
-        val delayMax = prefs.getInt("delay_max", 750).coerceAtLeast(delayMin + 80)
+        val delayMin = prefs.getInt("delay_min", 200).coerceAtLeast(160)
+        val delayMax = prefs.getInt("delay_max", 350).coerceAtLeast(delayMin + 60)
         val xCheckbox = prefs.getInt("x_checkbox", 54).toFloat()
         val yCheckbox = prefs.getInt("y_checkbox", 0).toFloat()
         val useVisualXY = prefs.getBoolean("use_visual_xy", false)
@@ -97,36 +184,68 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val modeTes = prefs.getBoolean("mode_tes", true)
 
         when (stepStage) {
+            // Tahap 0: Menunggu waktu target tiba tanpa menyentuh layar sama sekali
+            0 -> {
+                val now = System.currentTimeMillis()
+                val remainingMs = targetTriggerMillis - now
+
+                if (remainingMs <= 0L) {
+                    statusListener?.onStatusChanged("EKSEKUSI!")
+                    stepStage = 1
+                    handler.post { executePipeline(isImmediateTest) }
+                    return
+                }
+
+                val remainingSec = remainingMs / 1000L
+                if (remainingSec != lastDisplayedSecond) {
+                    lastDisplayedSecond = remainingSec
+                    statusListener?.onStatusChanged("SIAGA -${formatRemaining(remainingMs)}")
+                }
+
+                // Cek setiap 40ms saat mendekati 2 detik terakhir agar eksekusi tepat sasaran
+                val nextCheckDelay = if (remainingMs <= 2000L) 35L else 120L
+                handler.postDelayed({ executePipeline(isImmediateTest) }, nextCheckDelay)
+            }
+
+            // Tahap 1: Centang barang target di Keranjang (lewati jika sudah tercentang)
             1 -> {
-                // Prioritas Utama: Gunakan titik koordinat X & Y hasil bidikan visual
+                val isCartEmptySelection = findNodeInAllWindows("Checkout (0)") != null
+                val hasActiveSelection = !isCartEmptySelection && findNodeInAllWindows("Checkout (") != null
+
+                if (hasActiveSelection) {
+                    // Barang sudah tercentang sebelumnya, langsung lanjut ke tombol Checkout
+                    stepStage = 2
+                    handler.post { executePipeline(isImmediateTest) }
+                    return
+                }
+
+                val jitterDelay = if (isImmediateTest) {
+                    Random.nextInt(delayMin, delayMax).toLong()
+                } else {
+                    Random.nextInt(30, 90).toLong()
+                }
+
                 if (useVisualXY && yCheckbox > 0f) {
-                    if (targetBarang.isNotEmpty() && findNodeInAllWindows(targetBarang) == null) {
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 160L)
-                        return
-                    }
-                    val jitterDelay = Random.nextInt(delayMin, delayMax).toLong()
                     handler.postDelayed({
                         if (!isRunning) return@postDelayed
                         preciseTap(xCheckbox, yCheckbox)
                         stepStage = 2
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 280L)
                     }, jitterDelay)
                     return
                 }
 
-                // Fallback: Cari kata kunci barang lalu ketuk X horizontal sejajar teks
                 if (targetBarang.isNotEmpty()) {
                     val node = findNodeInAllWindows(targetBarang)
                     if (node != null) {
                         val rect = Rect()
                         node.getBoundsInScreen(rect)
                         if (isValidScreenRect(rect)) {
-                            val jitterDelay = Random.nextInt(delayMin, delayMax).toLong()
                             handler.postDelayed({
                                 if (!isRunning) return@postDelayed
                                 preciseTap(xCheckbox, rect.centerY().toFloat())
                                 stepStage = 2
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 280L)
                             }, jitterDelay)
                             return
                         }
@@ -137,35 +256,26 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 handler.post { executePipeline(isImmediateTest) }
             }
 
+            // Tahap 2: Tekan tombol Checkout di Keranjang
             2 -> {
-                val nowStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                if (isImmediateTest || nowStr == jamTarget) {
-                    val jitterCheckout = Random.nextInt(220, 420).toLong()
-                    val totalWait = if (isImmediateTest) jitterCheckout else (offsetMs + jitterCheckout)
-
-                    handler.postDelayed({
-                        if (!isRunning) return@postDelayed
-                        val coNode = findNodeInAllWindows("Checkout")
-                        if (coNode != null) {
-                            val rect = Rect()
-                            coNode.getBoundsInScreen(rect)
-                            if (isValidScreenRect(rect)) {
-                                humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
-                                stepStage = 3
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, 850L)
-                            } else {
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
-                            }
-                        } else {
-                            Toast.makeText(this, "Tombol Checkout tidak ditemukan di layar", Toast.LENGTH_SHORT).show()
-                            stopBot()
-                        }
-                    }, totalWait)
+                val coNode = findNodeInAllWindows("Checkout")
+                if (coNode != null) {
+                    val rect = Rect()
+                    coNode.getBoundsInScreen(rect)
+                    if (isValidScreenRect(rect)) {
+                        humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
+                        stepStage = 3
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 800L)
+                    } else {
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 180L)
+                    }
                 } else {
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 160L)
+                    Toast.makeText(this, "Tombol Checkout tidak ditemukan di layar", Toast.LENGTH_SHORT).show()
+                    stopBot()
                 }
             }
 
+            // Tahap 3: Buka Metode Pembayaran & pilih ShopeePay
             3 -> {
                 if (!autoShopeePay) {
                     stepStage = 4
@@ -187,7 +297,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                             if (isValidScreenRect(spRect)) {
                                 humanTap(spRect.centerX().toFloat(), spRect.centerY().toFloat())
                                 spayOptionTapped = true
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, 480L)
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 450L)
                                 return
                             }
                         }
@@ -195,7 +305,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         if (paymentListScrollCount < 1) {
                             paymentListScrollCount++
                             scrollCheckoutDown()
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 500L)
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 480L)
                             return
                         }
                     }
@@ -207,9 +317,9 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         paymentConfirmed = true
                         spayOptionTapped = false
                         paymentListScrollCount = 0
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 650L)
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 620L)
                     } else {
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 250L)
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
                     }
                     return
                 }
@@ -217,7 +327,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 if (orderNode != null) {
                     if (paymentConfirmed) {
                         stepStage = 4
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 300L)
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 260L)
                         return
                     }
 
@@ -229,7 +339,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         payMethodLabel.getBoundsInScreen(pmRect)
                         if (isValidScreenRect(pmRect)) {
                             humanTap((pmRect.centerX() + 120f).coerceAtMost(640f), pmRect.centerY().toFloat())
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 700L)
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 680L)
                             return
                         }
                     }
@@ -237,7 +347,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     if (checkoutScrollCount < 3) {
                         checkoutScrollCount++
                         scrollCheckoutDown()
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 520L)
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 500L)
                         return
                     }
 
@@ -245,21 +355,22 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     stepStage = 4
                     handler.post { executePipeline(isImmediateTest) }
                 } else {
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 260L)
+                    handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
                 }
             }
 
+            // Tahap 4: Tekan Buat Pesanan (atau berhenti aman jika Mode Tes)
             4 -> {
                 val orderNode = findNodeInAllWindows("Buat Pesanan")
                 if (orderNode != null) {
                     val rect = Rect()
                     orderNode.getBoundsInScreen(rect)
                     if (!isValidScreenRect(rect)) {
-                        handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 200L)
                         return
                     }
 
-                    val finalHumanDelay = Random.nextInt(420, 750).toLong()
+                    val finalHumanDelay = Random.nextInt(delayMin, delayMax).toLong()
                     handler.postDelayed({
                         if (!isRunning) return@postDelayed
                         if (modeTes) {
@@ -274,7 +385,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                                 usingCoordinateFallback = false
                                 pinDigitIndex = 0
                                 pinWaitAttempts = 0
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, 850L)
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 800L)
                             } else {
                                 triggerShortBuzz()
                                 stopBot()
@@ -282,10 +393,11 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         }
                     }, finalHumanDelay)
                 } else {
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 240L)
+                    handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
                 }
             }
 
+            // Tahap 5: Alihkan Sidik Jari ke PIN & masukkan 6 digit PIN ShopeePay
             5 -> {
                 if (pinDigitIndex >= pinCode.length) {
                     stopBot()
@@ -302,7 +414,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                             humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
                             usePinButtonTapped = true
                             pinWaitAttempts = 0
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 650L)
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 620L)
                             return
                         }
                     }
@@ -324,7 +436,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                                 triggerShortBuzz()
                                 stopBot()
                             } else {
-                                val keyInterval = Random.nextInt(180, 310).toLong()
+                                val keyInterval = Random.nextInt(170, 290).toLong()
                                 handler.postDelayed({ executePipeline(isImmediateTest) }, keyInterval)
                             }
                             return
@@ -347,12 +459,12 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         triggerShortBuzz()
                         stopBot()
                     } else {
-                        val keyInterval = Random.nextInt(180, 310).toLong()
+                        val keyInterval = Random.nextInt(170, 290).toLong()
                         handler.postDelayed({ executePipeline(isImmediateTest) }, keyInterval)
                     }
                 } else {
                     pinWaitAttempts++
-                    handler.postDelayed({ executePipeline(isImmediateTest) }, 240L)
+                    handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
                 }
             }
         }
