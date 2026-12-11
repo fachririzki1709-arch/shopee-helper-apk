@@ -88,14 +88,33 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val jamTarget = prefs.getString("jam_target", "23:59:59") ?: "23:59:59"
         val pinCode = prefs.getString("shopeepay_pin", "") ?: ""
         val offsetMs = prefs.getInt("offset_ms", 725).toLong()
-        val delayMin = prefs.getInt("delay_min", 300).coerceAtLeast(200)
-        val delayMax = prefs.getInt("delay_max", 700).coerceAtLeast(delayMin + 80)
+        val delayMin = prefs.getInt("delay_min", 350).coerceAtLeast(200)
+        val delayMax = prefs.getInt("delay_max", 750).coerceAtLeast(delayMin + 80)
         val xCheckbox = prefs.getInt("x_checkbox", 54).toFloat()
+        val yCheckbox = prefs.getInt("y_checkbox", 0).toFloat()
+        val useVisualXY = prefs.getBoolean("use_visual_xy", false)
         val autoShopeePay = prefs.getBoolean("auto_shopeepay", true)
         val modeTes = prefs.getBoolean("mode_tes", true)
 
         when (stepStage) {
             1 -> {
+                // Prioritas Utama: Gunakan titik koordinat X & Y hasil bidikan visual
+                if (useVisualXY && yCheckbox > 0f) {
+                    if (targetBarang.isNotEmpty() && findNodeInAllWindows(targetBarang) == null) {
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 160L)
+                        return
+                    }
+                    val jitterDelay = Random.nextInt(delayMin, delayMax).toLong()
+                    handler.postDelayed({
+                        if (!isRunning) return@postDelayed
+                        preciseTap(xCheckbox, yCheckbox)
+                        stepStage = 2
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
+                    }, jitterDelay)
+                    return
+                }
+
+                // Fallback: Cari kata kunci barang lalu ketuk X horizontal sejajar teks
                 if (targetBarang.isNotEmpty()) {
                     val node = findNodeInAllWindows(targetBarang)
                     if (node != null) {
@@ -105,7 +124,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                             val jitterDelay = Random.nextInt(delayMin, delayMax).toLong()
                             handler.postDelayed({
                                 if (!isRunning) return@postDelayed
-                                humanTap(xCheckbox, rect.centerY().toFloat())
+                                preciseTap(xCheckbox, rect.centerY().toFloat())
                                 stepStage = 2
                                 handler.postDelayed({ executePipeline(isImmediateTest) }, 350L)
                             }, jitterDelay)
@@ -113,6 +132,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         }
                     }
                 }
+
                 stepStage = 2
                 handler.post { executePipeline(isImmediateTest) }
             }
@@ -132,7 +152,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                             if (isValidScreenRect(rect)) {
                                 humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
                                 stepStage = 3
-                                // Beri waktu halaman Checkout selesai memuat sebelum memindai UI
                                 handler.postDelayed({ executePipeline(isImmediateTest) }, 850L)
                             } else {
                                 handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
@@ -455,9 +474,22 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         dispatchGesture(gesture, null, null)
     }
 
+    private fun preciseTap(x: Float, y: Float) {
+        val jitterX = (x + Random.nextInt(-2, 3)).coerceAtLeast(1f)
+        val jitterY = (y + Random.nextInt(-2, 3)).coerceAtLeast(1f)
+        val pressDuration = Random.nextLong(80L, 130L)
+
+        val path = Path().apply {
+            moveTo(jitterX, jitterY)
+        }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, pressDuration)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        dispatchGesture(gesture, null, null)
+    }
+
     private fun humanTap(x: Float, y: Float) {
-        val jitterX = (x + Random.nextInt(-6, 7)).coerceAtLeast(10f)
-        val jitterY = (y + Random.nextInt(-6, 7)).coerceAtLeast(40f)
+        val jitterX = (x + Random.nextInt(-5, 6)).coerceAtLeast(10f)
+        val jitterY = (y + Random.nextInt(-5, 6)).coerceAtLeast(40f)
         val pressDuration = Random.nextLong(85L, 145L)
 
         val path = Path().apply {
@@ -483,4 +515,3 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         }
     }
 }
-
