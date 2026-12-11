@@ -13,7 +13,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:text="Pengaturan Target, Pembayaran &amp; Anti-Deteksi"
+            android:text="Pengaturan Target, Pembayaran &amp; Kalibrasi"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -56,7 +56,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:hint="6 digit angka PIN ShopeePay"
+            :hint="6 digit angka PIN ShopeePay"
             android:inputType="numberPassword"
             android:maxLength="6" />
 
@@ -71,7 +71,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:hint="725"
+            android:hint="450"
             android:inputType="number" />
 
         <TextView
@@ -91,7 +91,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Min (350)"
+                android:hint="Min (200)"
                 android:inputType="number" />
 
             <EditText
@@ -100,19 +100,20 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:hint="Max (750)"
+                android:hint="Max (350)"
                 android:inputType="number" />
         </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Koordinat Centang (X Horizontal &amp; Y Vertikal dari Bidik Visual):"
+            android:text="Koordinat Centang Keranjang (X Horizontal &amp; Y Vertikal):"
             android:textSize="12sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
             android:orientation="horizontal">
 
             <EditText
@@ -133,13 +134,50 @@
                 android:inputType="number" />
         </LinearLayout>
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Kalibrasi Vertikal Keypad PIN (Y Baris 1 &amp; Jarak Baris px):"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etPinRow1Y"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="Y Baris 1 (1055)"
+                android:inputType="number" />
+
+            <EditText
+                android:id="@+id/etPinRowGap"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:hint="Jarak Baris (135)"
+                android:inputType="number" />
+        </LinearLayout>
+
         <Switch
             android:id="@+id/swUseVisualXY"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:checked="false"
-            android:text="Kunci Titik Visual X &amp; Y (Otomatis aktif saat tekan KUNCI)" />
+            android:text="Kunci Titik Visual Keranjang X &amp; Y" />
+
+        <Switch
+            android:id="@+id/swUseCustomPinGrid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:checked="false"
+            android:text="Gunakan Kalibrasi Grid Keypad PIN (Otomatis saat KUNCI PIN)" />
 
         <Switch
             android:id="@+id/swAutoShopeePay"
