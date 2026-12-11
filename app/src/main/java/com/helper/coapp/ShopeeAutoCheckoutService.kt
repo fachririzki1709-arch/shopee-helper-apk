@@ -483,3 +483,4 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         }
     }
 }
+
