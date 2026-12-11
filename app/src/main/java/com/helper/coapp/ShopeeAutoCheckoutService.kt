@@ -182,6 +182,9 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val xCheckbox = prefs.getInt("x_checkbox", 54).toFloat()
         val yCheckbox = prefs.getInt("y_checkbox", 0).toFloat()
         val useVisualXY = prefs.getBoolean("use_visual_xy", false)
+        val useCustomPinGrid = prefs.getBoolean("use_custom_pin_grid", false)
+        val pinRow1Y = prefs.getInt("pin_row1_y", 1055)
+        val pinRowGap = prefs.getInt("pin_row_gap", 135)
         val autoShopeePay = prefs.getBoolean("auto_shopeepay", true)
         val modeTes = prefs.getBoolean("mode_tes", true)
 
@@ -393,7 +396,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 }
             }
 
-            // Tahap 5: Tunggu modal PIN stabil lalu ketuk ke-6 digit PIN secara berurutan
             5 -> {
                 if (pinDigitIndex >= pinCode.length) {
                     stopBot()
@@ -417,7 +419,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     }
                 }
 
-                // Pastikan dialog PIN sudah muncul dan animasi geser ke atas sudah berhenti
                 if (!pinModalSettled) {
                     val pinHeaderVisible = findNodeInAllWindows("PIN ShopeePay") != null ||
                         findNodeInAllWindows("Masukkan PIN") != null ||
@@ -436,7 +437,8 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
 
                 val currentDigit = pinCode[pinDigitIndex]
 
-                if (!usingCoordinateFallback) {
+                // Jika kalibrasi visual Grid PIN aktif, langsung gunakan koordinat hasil kalibrasi
+                if (!useCustomPinGrid && !usingCoordinateFallback) {
                     val digitNode = findKeypadDigitNode(currentDigit)
                     if (digitNode != null) {
                         val rect = Rect()
@@ -449,12 +451,11 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         )
                         return
                     } else {
-                        // Jika node tombol angka tidak diekspos di area keypad, langsung gunakan koordinat fisik
                         usingCoordinateFallback = true
                     }
                 }
 
-                val (fbX, fbY) = getTecnoPova4PinCoordinate(currentDigit)
+                val (fbX, fbY) = getCalibratedPinCoordinate(currentDigit, pinRow1Y, pinRowGap)
                 tapPinDigitAndAdvance(
                     x = fbX,
                     y = fbY,
@@ -572,23 +573,32 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
             rect.centerY() in 40 until (screenH - 10)
     }
 
-    private fun getTecnoPova4PinCoordinate(digit: Char): Pair<Float, Float> {
+    private fun getCalibratedPinCoordinate(
+        digit: Char,
+        row1Y: Int,
+        rowGap: Int
+    ): Pair<Float, Float> {
         val (realWidth, realHeight) = getRealScreenSize()
         val scaleX = realWidth / 720f
         val scaleY = realHeight / 1600f
 
+        val r1 = row1Y.toFloat()
+        val r2 = (row1Y + rowGap).toFloat()
+        val r3 = (row1Y + 2 * rowGap).toFloat()
+        val r4 = (row1Y + 3 * rowGap + 5).toFloat()
+
         val (baseX, baseY) = when (digit) {
-            '1' -> 120f to 1055f
-            '2' -> 360f to 1055f
-            '3' -> 600f to 1055f
-            '4' -> 120f to 1190f
-            '5' -> 360f to 1190f
-            '6' -> 600f to 1190f
-            '7' -> 120f to 1325f
-            '8' -> 360f to 1325f
-            '9' -> 600f to 1325f
-            '0' -> 360f to 1465f
-            else -> 360f to 1465f
+            '1' -> 120f to r1
+            '2' -> 360f to r1
+            '3' -> 600f to r1
+            '4' -> 120f to r2
+            '5' -> 360f to r2
+            '6' -> 600f to r2
+            '7' -> 120f to r3
+            '8' -> 360f to r3
+            '9' -> 600f to r3
+            '0' -> 360f to r4
+            else -> 360f to r4
         }
         return (baseX * scaleX) to (baseY * scaleY)
     }
