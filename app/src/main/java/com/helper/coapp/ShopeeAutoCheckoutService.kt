@@ -65,6 +65,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
     private var checkoutScrollCount = 0
     private var paymentListScrollCount = 0
     private var usePinButtonTapped = false
+    private var pinModalSettled = false
     private var usingCoordinateFallback = false
     private var pinDigitIndex = 0
     private var pinWaitAttempts = 0
@@ -89,6 +90,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         checkoutScrollCount = 0
         paymentListScrollCount = 0
         usePinButtonTapped = false
+        pinModalSettled = false
         usingCoordinateFallback = false
         pinDigitIndex = 0
         pinWaitAttempts = 0
@@ -97,7 +99,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val prefs = MainActivity.getSecurePrefs(this)
         val rawJamTarget = prefs.getString("jam_target", "23:59:59") ?: "23:59:59"
         val normalizedJam = normalizeTargetTime(rawJamTarget)
-        val offsetMs = prefs.getInt("offset_ms", 500).toLong().coerceAtLeast(0L)
+        val offsetMs = prefs.getInt("offset_ms", 450).toLong().coerceAtLeast(0L)
 
         if (isImmediateTest) {
             targetTriggerMillis = System.currentTimeMillis()
@@ -128,6 +130,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         checkoutScrollCount = 0
         paymentListScrollCount = 0
         usePinButtonTapped = false
+        pinModalSettled = false
         usingCoordinateFallback = false
         pinDigitIndex = 0
         pinWaitAttempts = 0
@@ -150,7 +153,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
             set(Calendar.MILLISECOND, 0)
         }
 
-        // Jika jam target hari ini sudah lewat (misal 00:00:00 malam nanti), majukan ke hari berikutnya
         if (cal.timeInMillis <= now) {
             cal.add(Calendar.DAY_OF_YEAR, 1)
         }
@@ -184,7 +186,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val modeTes = prefs.getBoolean("mode_tes", true)
 
         when (stepStage) {
-            // Tahap 0: Menunggu waktu target tiba tanpa menyentuh layar sama sekali
             0 -> {
                 val now = System.currentTimeMillis()
                 val remainingMs = targetTriggerMillis - now
@@ -202,18 +203,15 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                     statusListener?.onStatusChanged("SIAGA -${formatRemaining(remainingMs)}")
                 }
 
-                // Cek setiap 40ms saat mendekati 2 detik terakhir agar eksekusi tepat sasaran
                 val nextCheckDelay = if (remainingMs <= 2000L) 35L else 120L
                 handler.postDelayed({ executePipeline(isImmediateTest) }, nextCheckDelay)
             }
 
-            // Tahap 1: Centang barang target di Keranjang (lewati jika sudah tercentang)
             1 -> {
                 val isCartEmptySelection = findNodeInAllWindows("Checkout (0)") != null
                 val hasActiveSelection = !isCartEmptySelection && findNodeInAllWindows("Checkout (") != null
 
                 if (hasActiveSelection) {
-                    // Barang sudah tercentang sebelumnya, langsung lanjut ke tombol Checkout
                     stepStage = 2
                     handler.post { executePipeline(isImmediateTest) }
                     return
@@ -256,7 +254,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 handler.post { executePipeline(isImmediateTest) }
             }
 
-            // Tahap 2: Tekan tombol Checkout di Keranjang
             2 -> {
                 val coNode = findNodeInAllWindows("Checkout")
                 if (coNode != null) {
@@ -275,7 +272,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 }
             }
 
-            // Tahap 3: Buka Metode Pembayaran & pilih ShopeePay
             3 -> {
                 if (!autoShopeePay) {
                     stepStage = 4
@@ -359,7 +355,6 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 }
             }
 
-            // Tahap 4: Tekan Buat Pesanan (atau berhenti aman jika Mode Tes)
             4 -> {
                 val orderNode = findNodeInAllWindows("Buat Pesanan")
                 if (orderNode != null) {
@@ -382,10 +377,11 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                             if (autoShopeePay && pinCode.length == 6) {
                                 stepStage = 5
                                 usePinButtonTapped = false
+                                pinModalSettled = false
                                 usingCoordinateFallback = false
                                 pinDigitIndex = 0
                                 pinWaitAttempts = 0
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, 800L)
+                                handler.postDelayed({ executePipeline(isImmediateTest) }, 750L)
                             } else {
                                 triggerShortBuzz()
                                 stopBot()
@@ -397,7 +393,7 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                 }
             }
 
-            // Tahap 5: Alihkan Sidik Jari ke PIN & masukkan 6 digit PIN ShopeePay
+            // Tahap 5: Tunggu modal PIN stabil lalu ketuk ke-6 digit PIN secara berurutan
             5 -> {
                 if (pinDigitIndex >= pinCode.length) {
                     stopBot()
@@ -413,61 +409,159 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
                         if (isValidScreenRect(rect)) {
                             humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
                             usePinButtonTapped = true
+                            pinModalSettled = false
                             pinWaitAttempts = 0
-                            handler.postDelayed({ executePipeline(isImmediateTest) }, 620L)
+                            handler.postDelayed({ executePipeline(isImmediateTest) }, 700L)
                             return
                         }
                     }
+                }
+
+                // Pastikan dialog PIN sudah muncul dan animasi geser ke atas sudah berhenti
+                if (!pinModalSettled) {
+                    val pinHeaderVisible = findNodeInAllWindows("PIN ShopeePay") != null ||
+                        findNodeInAllWindows("Masukkan PIN") != null ||
+                        findNodeInAllWindows("Lupa PIN") != null
+
+                    if (pinHeaderVisible || pinWaitAttempts >= 8) {
+                        pinModalSettled = true
+                        statusListener?.onStatusChanged("INPUT PIN...")
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 550L)
+                    } else {
+                        pinWaitAttempts++
+                        handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
+                    }
+                    return
                 }
 
                 val currentDigit = pinCode[pinDigitIndex]
 
                 if (!usingCoordinateFallback) {
-                    val digitNode = findNodeInAllWindows(currentDigit.toString(), exact = true)
+                    val digitNode = findKeypadDigitNode(currentDigit)
                     if (digitNode != null) {
                         val rect = Rect()
                         digitNode.getBoundsInScreen(rect)
-                        if (isValidScreenRect(rect)) {
-                            humanTap(rect.centerX().toFloat(), rect.centerY().toFloat())
-                            pinDigitIndex++
-
-                            if (pinDigitIndex >= pinCode.length) {
-                                Toast.makeText(this, "PIN ShopeePay selesai diinput", Toast.LENGTH_SHORT).show()
-                                triggerShortBuzz()
-                                stopBot()
-                            } else {
-                                val keyInterval = Random.nextInt(170, 290).toLong()
-                                handler.postDelayed({ executePipeline(isImmediateTest) }, keyInterval)
-                            }
-                            return
-                        }
+                        tapPinDigitAndAdvance(
+                            x = rect.centerX().toFloat(),
+                            y = rect.centerY().toFloat(),
+                            totalDigits = pinCode.length,
+                            isImmediateTest = isImmediateTest
+                        )
+                        return
+                    } else {
+                        // Jika node tombol angka tidak diekspos di area keypad, langsung gunakan koordinat fisik
+                        usingCoordinateFallback = true
                     }
                 }
 
-                val pinHeaderDetected = findNodeInAllWindows("PIN ShopeePay") != null ||
-                    findNodeInAllWindows("Masukkan PIN") != null ||
-                    findNodeInAllWindows("Lupa PIN") != null
+                val (fbX, fbY) = getTecnoPova4PinCoordinate(currentDigit)
+                tapPinDigitAndAdvance(
+                    x = fbX,
+                    y = fbY,
+                    totalDigits = pinCode.length,
+                    isImmediateTest = isImmediateTest
+                )
+            }
+        }
+    }
 
-                if (usingCoordinateFallback || (pinHeaderDetected && pinWaitAttempts >= 2) || pinWaitAttempts >= 6) {
-                    usingCoordinateFallback = true
-                    val (fbX, fbY) = getTecnoPova4PinCoordinate(currentDigit)
-                    humanTap(fbX, fbY)
+    private fun tapPinDigitAndAdvance(
+        x: Float,
+        y: Float,
+        totalDigits: Int,
+        isImmediateTest: Boolean
+    ) {
+        val jitterX = (x + Random.nextInt(-3, 4)).coerceAtLeast(10f)
+        val jitterY = (y + Random.nextInt(-3, 4)).coerceAtLeast(40f)
+        val pressDuration = Random.nextLong(75L, 115L)
+
+        val path = Path().apply {
+            moveTo(jitterX, jitterY)
+        }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, pressDuration)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+
+        val dispatched = dispatchGesture(
+            gesture,
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    if (!isRunning) return
                     pinDigitIndex++
-
-                    if (pinDigitIndex >= pinCode.length) {
-                        Toast.makeText(this, "PIN ShopeePay selesai diinput (Fallback 720p)", Toast.LENGTH_SHORT).show()
+                    if (pinDigitIndex >= totalDigits) {
+                        Toast.makeText(
+                            this@ShopeeAutoCheckoutService,
+                            "6 digit PIN ShopeePay selesai diinput",
+                            Toast.LENGTH_SHORT
+                        ).show()
                         triggerShortBuzz()
                         stopBot()
                     } else {
-                        val keyInterval = Random.nextInt(170, 290).toLong()
+                        val keyInterval = Random.nextInt(220, 320).toLong()
                         handler.postDelayed({ executePipeline(isImmediateTest) }, keyInterval)
                     }
-                } else {
-                    pinWaitAttempts++
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    if (!isRunning) return
                     handler.postDelayed({ executePipeline(isImmediateTest) }, 220L)
                 }
+            },
+            handler
+        )
+
+        if (!dispatched) {
+            handler.postDelayed({ executePipeline(isImmediateTest) }, 240L)
+        }
+    }
+
+    private fun findKeypadDigitNode(digit: Char): AccessibilityNodeInfo? {
+        val (_, screenH) = getRealScreenSize()
+        val keypadTopY = (screenH * 0.56f).toInt()
+        val targetStr = digit.toString()
+
+        val activeRoot = rootInActiveWindow
+        val fromActive = findKeypadNodeRecursive(activeRoot, targetStr, keypadTopY)
+        if (fromActive != null) return fromActive
+
+        try {
+            val allWindows = windows
+            if (allWindows != null) {
+                for (i in allWindows.indices.reversed()) {
+                    val winRoot = allWindows[i]?.root ?: continue
+                    val found = findKeypadNodeRecursive(winRoot, targetStr, keypadTopY)
+                    if (found != null) return found
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return null
+    }
+
+    private fun findKeypadNodeRecursive(
+        root: AccessibilityNodeInfo?,
+        exactDigit: String,
+        keypadTopY: Int
+    ): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val text = root.text?.toString()?.trim() ?: ""
+        val desc = root.contentDescription?.toString()?.trim() ?: ""
+        if (text == exactDigit || desc == exactDigit) {
+            val rect = Rect()
+            root.getBoundsInScreen(rect)
+            if (root.isVisibleToUser &&
+                isValidScreenRect(rect) &&
+                rect.centerY() >= keypadTopY &&
+                rect.width() in 36..320 &&
+                rect.height() in 36..240
+            ) {
+                return root
             }
         }
+        for (i in 0 until root.childCount) {
+            val found = findKeypadNodeRecursive(root.getChild(i), exactDigit, keypadTopY)
+            if (found != null) return found
+        }
+        return null
     }
 
     private fun isValidScreenRect(rect: Rect): Boolean {
@@ -484,17 +578,17 @@ class ShopeeAutoCheckoutService : AccessibilityService() {
         val scaleY = realHeight / 1600f
 
         val (baseX, baseY) = when (digit) {
-            '1' -> 120f to 1040f
-            '2' -> 360f to 1040f
-            '3' -> 600f to 1040f
-            '4' -> 120f to 1185f
-            '5' -> 360f to 1185f
-            '6' -> 600f to 1185f
-            '7' -> 120f to 1330f
-            '8' -> 360f to 1330f
-            '9' -> 600f to 1330f
-            '0' -> 360f to 1475f
-            else -> 360f to 1475f
+            '1' -> 120f to 1055f
+            '2' -> 360f to 1055f
+            '3' -> 600f to 1055f
+            '4' -> 120f to 1190f
+            '5' -> 360f to 1190f
+            '6' -> 600f to 1190f
+            '7' -> 120f to 1325f
+            '8' -> 360f to 1325f
+            '9' -> 600f to 1325f
+            '0' -> 360f to 1465f
+            else -> 360f to 1465f
         }
         return (baseX * scaleX) to (baseY * scaleY)
     }
