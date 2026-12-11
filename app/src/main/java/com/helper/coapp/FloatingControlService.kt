@@ -9,7 +9,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -36,6 +38,7 @@ class FloatingControlService : Service() {
     private lateinit var etFloatJam: EditText
     private lateinit var btnBidik: Button
 
+    private val uiHandler = Handler(Looper.getMainLooper())
     private var crosshairView: VisualCrosshairView? = null
     private var crosshairParams: WindowManager.LayoutParams? = null
     private var currentStateLabel = "IDLE"
@@ -73,6 +76,15 @@ class FloatingControlService : Service() {
         refreshHeaderLabels(prefs)
         setupDragHeader()
 
+        ShopeeAutoCheckoutService.statusListener = object : ShopeeAutoCheckoutService.BotStatusListener {
+            override fun onStatusChanged(statusText: String) {
+                uiHandler.post {
+                    currentStateLabel = statusText
+                    refreshHeaderLabels(prefs)
+                }
+            }
+        }
+
         btnBidik.setOnClickListener {
             if (crosshairView == null) {
                 showVisualCrosshair(prefs)
@@ -92,7 +104,8 @@ class FloatingControlService : Service() {
         floatingView.findViewById<Button>(R.id.btnFloatSimpan).setOnClickListener {
             saveQuickEdit(prefs)
             closeEditForm()
-            Toast.makeText(this, "Target disimpan", Toast.LENGTH_SHORT).show()
+            val savedJam = prefs.getString("jam_target", "23:59:59")
+            Toast.makeText(this, "Target disimpan (Jam: $savedJam)", Toast.LENGTH_SHORT).show()
         }
 
         floatingView.findViewById<Button>(R.id.btnFloatBatal).setOnClickListener {
@@ -111,8 +124,6 @@ class FloatingControlService : Service() {
             }
             prefs.edit().putBoolean("mode_tes", false).apply()
             ShopeeAutoCheckoutService.instance?.startStandby(isImmediateTest = false)
-            currentStateLabel = "SIAGA"
-            refreshHeaderLabels(prefs)
         }
 
         floatingView.findViewById<Button>(R.id.btnFloatTes).setOnClickListener {
@@ -127,8 +138,6 @@ class FloatingControlService : Service() {
             }
             prefs.edit().putBoolean("mode_tes", true).apply()
             ShopeeAutoCheckoutService.instance?.startStandby(isImmediateTest = true)
-            currentStateLabel = "TES AMAN"
-            refreshHeaderLabels(prefs)
         }
 
         floatingView.findViewById<Button>(R.id.btnFloatStop).setOnClickListener {
@@ -141,7 +150,7 @@ class FloatingControlService : Service() {
     private fun showVisualCrosshair(prefs: SharedPreferences) {
         val boxSize = 150
         val savedX = prefs.getInt("x_checkbox", 54)
-        val savedY = prefs.getInt("y_checkbox", 560).let { if (it > 0) it else 560 }
+        val savedY = prefs.getInt("y_checkbox", 495).let { if (it > 0) it else 495 }
 
         val targetView = VisualCrosshairView(this, savedX, savedY)
         val lp = WindowManager.LayoutParams(
@@ -246,11 +255,12 @@ class FloatingControlService : Service() {
 
     private fun saveQuickEdit(prefs: SharedPreferences) {
         val newBarang = etFloatBarang.text.toString().trim()
-        val newJam = etFloatJam.text.toString().trim().ifEmpty { "23:59:59" }
+        val rawJam = etFloatJam.text.toString().trim()
+        val normalizedJam = ShopeeAutoCheckoutService.normalizeTargetTime(rawJam)
 
         prefs.edit().apply {
             putString("target_barang", newBarang)
-            putString("jam_target", newJam)
+            putString("jam_target", normalizedJam)
             apply()
         }
         refreshHeaderLabels(prefs)
@@ -258,7 +268,9 @@ class FloatingControlService : Service() {
 
     private fun refreshHeaderLabels(prefs: SharedPreferences) {
         val barang = prefs.getString("target_barang", "") ?: ""
-        val jam = prefs.getString("jam_target", "23:59:59") ?: "23:59:59"
+        val jam = ShopeeAutoCheckoutService.normalizeTargetTime(
+            prefs.getString("jam_target", "23:59:59") ?: "23:59:59"
+        )
         val useVisual = prefs.getBoolean("use_visual_xy", false)
         val xVal = prefs.getInt("x_checkbox", 54)
         val yVal = prefs.getInt("y_checkbox", 0)
@@ -288,7 +300,7 @@ class FloatingControlService : Service() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     params.x = initialX + (initialTouchX - event.rawX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
+                    params.y = initialY + (event.rawY - event.rawY + (event.rawY - initialTouchY)).toInt()
                     windowManager.updateViewLayout(floatingView, params)
                     true
                 }
@@ -312,6 +324,8 @@ class FloatingControlService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        ShopeeAutoCheckoutService.statusListener = null
+        uiHandler.removeCallbacksAndMessages(null)
         if (crosshairView != null) {
             windowManager.removeView(crosshairView)
             crosshairView = null
