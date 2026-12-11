@@ -56,9 +56,9 @@ class MainActivity : AppCompatActivity() {
         etTarget.setText(prefs.getString("target_barang", ""))
         etJam.setText(prefs.getString("jam_target", "23:59:59"))
         etPin.setText(prefs.getString("shopeepay_pin", ""))
-        etOffset.setText(prefs.getInt("offset_ms", 725).toString())
-        etDelayMin.setText(prefs.getInt("delay_min", 350).toString())
-        etDelayMax.setText(prefs.getInt("delay_max", 750).toString())
+        etOffset.setText(prefs.getInt("offset_ms", 450).toString())
+        etDelayMin.setText(prefs.getInt("delay_min", 200).toString())
+        etDelayMax.setText(prefs.getInt("delay_max", 350).toString())
         etXCheckbox.setText(prefs.getInt("x_checkbox", 54).toString())
         etYCheckbox.setText(prefs.getInt("y_checkbox", 0).toString())
         swUseVisualXY.isChecked = prefs.getBoolean("use_visual_xy", false)
@@ -72,14 +72,17 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            val normalizedJam = ShopeeAutoCheckoutService.normalizeTargetTime(etJam.text.toString())
+            etJam.setText(normalizedJam)
+
             val yVal = etYCheckbox.text.toString().toIntOrNull() ?: 0
             prefs.edit().apply {
                 putString("target_barang", etTarget.text.toString().trim())
-                putString("jam_target", etJam.text.toString().trim().ifEmpty { "23:59:59" })
+                putString("jam_target", normalizedJam)
                 putString("shopeepay_pin", pinInput)
-                putInt("offset_ms", etOffset.text.toString().toIntOrNull() ?: 725)
-                putInt("delay_min", etDelayMin.text.toString().toIntOrNull() ?: 350)
-                putInt("delay_max", etDelayMax.text.toString().toIntOrNull() ?: 750)
+                putInt("offset_ms", etOffset.text.toString().toIntOrNull() ?: 450)
+                putInt("delay_min", etDelayMin.text.toString().toIntOrNull() ?: 200)
+                putInt("delay_max", etDelayMax.text.toString().toIntOrNull() ?: 350)
                 putInt("x_checkbox", etXCheckbox.text.toString().toIntOrNull() ?: 54)
                 putInt("y_checkbox", yVal)
                 putBoolean("use_visual_xy", swUseVisualXY.isChecked && yVal > 0)
@@ -87,7 +90,7 @@ class MainActivity : AppCompatActivity() {
                 putBoolean("mode_tes", swModeTes.isChecked)
                 apply()
             }
-            Toast.makeText(this, "Pengaturan & koordinat tersimpan", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Tersimpan! Jam Target: $normalizedJam", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<Button>(R.id.btnIzinOverlay).setOnClickListener {
