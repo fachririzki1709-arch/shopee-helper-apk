@@ -25,7 +25,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:ellipsize="end"
-        android:maxWidth="220dp"
+        android:maxWidth="250dp"
         android:maxLines="1"
         android:text="Target: (Manual/Semua)"
         android:textColor="#E5E7EB"
@@ -33,7 +33,7 @@
 
     <LinearLayout
         android:id="@+id/layoutEditForm"
-        android:layout_width="220dp"
+        android:layout_width="250dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:background="#1E293B"
@@ -104,9 +104,20 @@
         android:orientation="horizontal">
 
         <Button
-            android:id="@+id/btnFloatEdit"
-            android:layout_width="50dp"
+            android:id="@+id/btnFloatBidik"
+            android:layout_width="48dp"
             android:layout_height="36dp"
+            android:backgroundTint="#0284C7"
+            android:padding="0dp"
+            android:text="BIDIK"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
+
+        <Button
+            android:id="@+id/btnFloatEdit"
+            android:layout_width="44dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
             android:backgroundTint="#3B82F6"
             android:padding="0dp"
             android:text="EDIT"
@@ -115,7 +126,7 @@
 
         <Button
             android:id="@+id/btnFloatSiaga"
-            android:layout_width="54dp"
+            android:layout_width="50dp"
             android:layout_height="36dp"
             android:layout_marginStart="4dp"
             android:backgroundTint="#16A34A"
@@ -126,7 +137,7 @@
 
         <Button
             android:id="@+id/btnFloatTes"
-            android:layout_width="46dp"
+            android:layout_width="42dp"
             android:layout_height="36dp"
             android:layout_marginStart="4dp"
             android:backgroundTint="#D97706"
@@ -137,7 +148,7 @@
 
         <Button
             android:id="@+id/btnFloatStop"
-            android:layout_width="50dp"
+            android:layout_width="46dp"
             android:layout_height="36dp"
             android:layout_marginStart="4dp"
             android:backgroundTint="#DC2626"
