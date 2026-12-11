@@ -48,6 +48,8 @@ class MainActivity : AppCompatActivity() {
         val etDelayMin = findViewById<EditText>(R.id.etDelayMin)
         val etDelayMax = findViewById<EditText>(R.id.etDelayMax)
         val etXCheckbox = findViewById<EditText>(R.id.etXCheckbox)
+        val etYCheckbox = findViewById<EditText>(R.id.etYCheckbox)
+        val swUseVisualXY = findViewById<Switch>(R.id.swUseVisualXY)
         val swAutoShopeePay = findViewById<Switch>(R.id.swAutoShopeePay)
         val swModeTes = findViewById<Switch>(R.id.swModeTes)
 
@@ -55,9 +57,11 @@ class MainActivity : AppCompatActivity() {
         etJam.setText(prefs.getString("jam_target", "23:59:59"))
         etPin.setText(prefs.getString("shopeepay_pin", ""))
         etOffset.setText(prefs.getInt("offset_ms", 725).toString())
-        etDelayMin.setText(prefs.getInt("delay_min", 250).toString())
-        etDelayMax.setText(prefs.getInt("delay_max", 650).toString())
+        etDelayMin.setText(prefs.getInt("delay_min", 350).toString())
+        etDelayMax.setText(prefs.getInt("delay_max", 750).toString())
         etXCheckbox.setText(prefs.getInt("x_checkbox", 54).toString())
+        etYCheckbox.setText(prefs.getInt("y_checkbox", 0).toString())
+        swUseVisualXY.isChecked = prefs.getBoolean("use_visual_xy", false)
         swAutoShopeePay.isChecked = prefs.getBoolean("auto_shopeepay", true)
         swModeTes.isChecked = prefs.getBoolean("mode_tes", true)
 
@@ -68,19 +72,22 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            val yVal = etYCheckbox.text.toString().toIntOrNull() ?: 0
             prefs.edit().apply {
                 putString("target_barang", etTarget.text.toString().trim())
                 putString("jam_target", etJam.text.toString().trim().ifEmpty { "23:59:59" })
                 putString("shopeepay_pin", pinInput)
                 putInt("offset_ms", etOffset.text.toString().toIntOrNull() ?: 725)
-                putInt("delay_min", etDelayMin.text.toString().toIntOrNull() ?: 250)
-                putInt("delay_max", etDelayMax.text.toString().toIntOrNull() ?: 650)
+                putInt("delay_min", etDelayMin.text.toString().toIntOrNull() ?: 350)
+                putInt("delay_max", etDelayMax.text.toString().toIntOrNull() ?: 750)
                 putInt("x_checkbox", etXCheckbox.text.toString().toIntOrNull() ?: 54)
+                putInt("y_checkbox", yVal)
+                putBoolean("use_visual_xy", swUseVisualXY.isChecked && yVal > 0)
                 putBoolean("auto_shopeepay", swAutoShopeePay.isChecked)
                 putBoolean("mode_tes", swModeTes.isChecked)
                 apply()
             }
-            Toast.makeText(this, "Pengaturan & PIN tersimpan aman", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Pengaturan & koordinat tersimpan", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<Button>(R.id.btnIzinOverlay).setOnClickListener {
@@ -105,7 +112,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             startService(Intent(this, FloatingControlService::class.java))
-            Toast.makeText(this, "Floating Panel aktif di pojok kanan atas", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Floating Panel aktif", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<Button>(R.id.btnTutupFloating).setOnClickListener {
