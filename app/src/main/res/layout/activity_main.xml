@@ -20,7 +20,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Kata Kunci Nama Barang (Kosongkan jika sudah dicentang manual):"
+            android:text="Kata Kunci Nama Barang (Kosongkan jika memakai Titik Visual):"
             android:textSize="12sp" />
 
         <EditText
@@ -91,7 +91,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Min (250)"
+                android:hint="Min (350)"
                 android:inputType="number" />
 
             <EditText
@@ -100,28 +100,52 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:hint="Max (650)"
+                android:hint="Max (750)"
                 android:inputType="number" />
         </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Koordinat Horizontal (X) Kotak Centang (Tecno Pova 4 = 54):"
+            android:text="Koordinat Centang (X Horizontal &amp; Y Vertikal dari Bidik Visual):"
             android:textSize="12sp" />
 
-        <EditText
-            android:id="@+id/etXCheckbox"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="54"
-            android:inputType="number" />
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etXCheckbox"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="X (54)"
+                android:inputType="number" />
+
+            <EditText
+                android:id="@+id/etYCheckbox"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:hint="Y Visual (0 = Auto)"
+                android:inputType="number" />
+        </LinearLayout>
+
+        <Switch
+            android:id="@+id/swUseVisualXY"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:checked="false"
+            android:text="Kunci Titik Visual X &amp; Y (Otomatis aktif saat tekan KUNCI)" />
 
         <Switch
             android:id="@+id/swAutoShopeePay"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:checked="true"
             android:text="Otomatis Pilih ShopeePay &amp; Input PIN saat SIAGA" />
 
