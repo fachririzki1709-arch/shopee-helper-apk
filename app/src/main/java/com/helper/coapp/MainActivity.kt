@@ -49,7 +49,10 @@ class MainActivity : AppCompatActivity() {
         val etDelayMax = findViewById<EditText>(R.id.etDelayMax)
         val etXCheckbox = findViewById<EditText>(R.id.etXCheckbox)
         val etYCheckbox = findViewById<EditText>(R.id.etYCheckbox)
+        val etPinRow1Y = findViewById<EditText>(R.id.etPinRow1Y)
+        val etPinRowGap = findViewById<EditText>(R.id.etPinRowGap)
         val swUseVisualXY = findViewById<Switch>(R.id.swUseVisualXY)
+        val swUseCustomPinGrid = findViewById<Switch>(R.id.swUseCustomPinGrid)
         val swAutoShopeePay = findViewById<Switch>(R.id.swAutoShopeePay)
         val swModeTes = findViewById<Switch>(R.id.swModeTes)
 
@@ -61,7 +64,10 @@ class MainActivity : AppCompatActivity() {
         etDelayMax.setText(prefs.getInt("delay_max", 350).toString())
         etXCheckbox.setText(prefs.getInt("x_checkbox", 54).toString())
         etYCheckbox.setText(prefs.getInt("y_checkbox", 0).toString())
+        etPinRow1Y.setText(prefs.getInt("pin_row1_y", 1055).toString())
+        etPinRowGap.setText(prefs.getInt("pin_row_gap", 135).toString())
         swUseVisualXY.isChecked = prefs.getBoolean("use_visual_xy", false)
+        swUseCustomPinGrid.isChecked = prefs.getBoolean("use_custom_pin_grid", false)
         swAutoShopeePay.isChecked = prefs.getBoolean("auto_shopeepay", true)
         swModeTes.isChecked = prefs.getBoolean("mode_tes", true)
 
@@ -76,6 +82,9 @@ class MainActivity : AppCompatActivity() {
             etJam.setText(normalizedJam)
 
             val yVal = etYCheckbox.text.toString().toIntOrNull() ?: 0
+            val pinRow1Y = (etPinRow1Y.text.toString().toIntOrNull() ?: 1055).coerceIn(500, 1400)
+            val pinRowGap = (etPinRowGap.text.toString().toIntOrNull() ?: 135).coerceIn(70, 220)
+
             prefs.edit().apply {
                 putString("target_barang", etTarget.text.toString().trim())
                 putString("jam_target", normalizedJam)
@@ -85,12 +94,15 @@ class MainActivity : AppCompatActivity() {
                 putInt("delay_max", etDelayMax.text.toString().toIntOrNull() ?: 350)
                 putInt("x_checkbox", etXCheckbox.text.toString().toIntOrNull() ?: 54)
                 putInt("y_checkbox", yVal)
+                putInt("pin_row1_y", pinRow1Y)
+                putInt("pin_row_gap", pinRowGap)
                 putBoolean("use_visual_xy", swUseVisualXY.isChecked && yVal > 0)
+                putBoolean("use_custom_pin_grid", swUseCustomPinGrid.isChecked)
                 putBoolean("auto_shopeepay", swAutoShopeePay.isChecked)
                 putBoolean("mode_tes", swModeTes.isChecked)
                 apply()
             }
-            Toast.makeText(this, "Tersimpan! Jam Target: $normalizedJam", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Tersimpan! Jam: $normalizedJam | PIN Y1: $pinRow1Y", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<Button>(R.id.btnIzinOverlay).setOnClickListener {
